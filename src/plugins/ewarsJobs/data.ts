@@ -81,7 +81,11 @@ async function districtData(
   const ids = await resolveOrgUnitsWithTask(ctx, config.orgUnit);
   const features: Feature[] = [];
   for (const idBatch of chunk(ids, 500)) {
-    const collection = await getOrgUnitsGeoJSON({ ctx, config: { ids: idBatch } });
+    const collection = await getOrgUnitsGeoJSON({
+      ctx,
+      config: { ids: idBatch },
+      includeGeometry,
+    });
     features.push(...collection.features);
   }
   const attributeValues = config.districtIdAttribute
@@ -157,8 +161,7 @@ function requiredValue(
 
 function mapAnalyticsRows(
   rows: AnalyticsRow[],
-  elementToColumn: Map<string, string>,
-  roleByElement: Map<string, string>
+  elementToColumn: Map<string, string>
 ): Map<string, Map<string, number>> {
   const values = new Map<string, Map<string, number>>();
   for (const row of rows) {
@@ -171,7 +174,7 @@ function mapAnalyticsRows(
         `DHIS2 returned duplicate ${column} values for ${row.orgUnit} ${row.period}`
       );
     }
-    fields.set(column, numericValue(row, roleByElement.get(row.dataElement) ?? column));
+    fields.set(column, numericValue(row, column));
     values.set(key, fields);
   }
   return values;
@@ -316,7 +319,7 @@ export async function prepareEwarsInputs(
       }))
     );
   }
-  const weeklyValues = mapAnalyticsRows(weeklyRows, weeklyColumnByElement, weeklyColumnByElement);
+  const weeklyValues = mapAnalyticsRows(weeklyRows, weeklyColumnByElement);
   const annualPopulation = new Map<string, number>();
 
   if (config.data.populationPeriodType === "ANNUAL") {
