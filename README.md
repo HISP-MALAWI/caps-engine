@@ -14,6 +14,27 @@ Repository: [hisptz/caps-engine](https://github.com/hisptz/caps-engine). Operato
 - REST **API** (Elysia) for operators; RabbitMQ + transactional outbox for delivery
 - Docker images on GHCR: `ghcr.io/hisptz/caps-engine/{api,worker,scheduler,migrate}`
 
+## EWARS background jobs plugin
+
+Two optional plugins integrate with the EWARS SpatioTemporal API jobs contract:
+
+- `ewars-train` builds a surveillance CSV and district GeoJSON from staging DHIS2 analytics and organisation-unit geometry, submits `/Ewars_run`, waits for the job, and saves the completed result JSON under `OUTPUTS_DIR`.
+- `ewars-predict` builds a prospective weekly CSV, submits `/Ewars_predict`, waits for the job-specific result, maps its district predictions to a configured DHIS2 data element, and imports them into staging.
+
+Enable the plugins in `.env` and configure the EWARS endpoint:
+
+```dotenv
+CAPS_PLUGINS=ewars-train,ewars-predict
+EWARS_API_BASE_URL=https://ewars.example.org
+EWARS_API_TOKEN=
+```
+
+Set `EWARS_API_TOKEN` only when your authenticated gateway expects a bearer token. The EWARS API itself has no authentication or TLS by default; expose it only through a secured HTTPS gateway. Docker Compose passes these settings to the API, worker, and scheduler.
+
+Configure both steps with a weekly period range, staging org units, a cases data element, a population data element, and one or more covariate data elements mapped to CSV column names. Training sends these role names explicitly to EWARS; use the same names in the prediction step as the trained model. Population can be read weekly or annually (annual is the default); weekly population uses `LAST` aggregation by default. Covariates use `SUM` by default, configurable per covariate (for example, select `AVERAGE` for mean temperature). EWARS covariate names must not contain digits or overlap one another. Every selected district needs a unique numeric DHIS2 `code` (up to 12 digits), or set `districtIdAttribute` to a numeric organisation-unit attribute ID. Training additionally requires a polygon/multipolygon on each org unit and at least two years of weekly data. Prediction input must cover at least four distinct effective weeks in one labelled year. Missing/non-numeric values fail before submission rather than being silently omitted.
+
+Place `ewars-train` before `ewars-predict` in a pipeline so prediction starts only after training completes; the completed model is shared by the EWARS API. A separate `ewars-train` pipeline can also refresh the model. In `ewars-predict`, set `targetDataElement` and select the result series/value/year/week fields to match the job result JSON (defaults: `Prospective_prediction`, `year`, `week`). The prediction step imports into the configured staging DHIS2; add the existing `dhis2-instance-push` step afterward if values must be copied to a connected instance. Protect `OUTPUTS_DIR`: it contains the saved job result payloads.
+
 ### Tech stack
 
 Bun, TypeScript, Elysia, Prisma 7, PostgreSQL 16, RabbitMQ, Croner, Zod, Vitest, Docker (distroless compiled binaries).
@@ -196,6 +217,7 @@ Names below come from `.env.example`, `docker-compose.yml`, and `src/shared/sche
 | `CHAP_BASE_URL`                                        | CHAP HTTP API                         | **Required** in `env.ts`                                     |
 | `CHAP_API_TOKEN`                                       | Optional CHAP token                   | Empty in `.env.example`                                      |
 | `CLIMATE_API_BASE_URL`                                 | Climate HTTP API                      | `.env.example`: `http://localhost:8001`                      |
+| `EWARS_API_BASE_URL` / `EWARS_API_TOKEN`               | Optional EWARS jobs API and gateway bearer token; required only for the EWARS plugins. |
 | `OUTPUTS_DIR`                                          | Worker output dir                     | `./outputs`; Compose workers use `/tmp/caps-outputs`         |
 | `OTEL_EXPORTER_OTLP_ENDPOINT`                          | OTLP exporter                         | Empty in `.env.example`                                      |
 | `NODE_ENV`                                             | Runtime label                         | `.env.example`: `production` (not in `env.ts`)               |
