@@ -11,6 +11,8 @@ const uidSchema = z.string().regex(/^[A-Za-z][A-Za-z0-9]{10}$/, {
   message: "Must be a DHIS2 ID (11 letters and digits, starting with a letter)",
 });
 
+const periodId = /^(\d{4})W(0?[1-9]|[1-4]\d|5[0-3])$/;
+
 const weeklyPeriodSchema = capsField(
   z.discriminatedUnion("mode", [fixedPullPeriodSchema, relativePullPeriodSchema]).superRefine(
     (period, ctx) => {
@@ -20,6 +22,17 @@ const weeklyPeriodSchema = capsField(
           path: ["periodType"],
           message: "EWARS input must use weekly periods",
         });
+      }
+      if (period.mode === "fixed") {
+        for (const key of ["start", "end"] as const) {
+          if (!periodId.test(period[key])) {
+            ctx.addIssue({
+              code: "custom",
+              path: [key],
+              message: "Use a weekly period ID such as 2024W1",
+            });
+          }
+        }
       }
     }
   ),
@@ -111,50 +124,20 @@ const inputConfigShape = {
     .default({ intervalSeconds: 2, timeoutHours: 48 }),
 };
 
-const periodId = /^(\d{4})W(0?[1-9]|[1-4]\d|5[0-3])$/;
+export const ewarsTrainConfigSchema = z.object(inputConfigShape);
 
-export const ewarsTrainConfigSchema = z
-  .object(inputConfigShape)
-  .superRefine((config, ctx) => {
-    if (config.period.mode === "fixed") {
-      for (const key of ["start", "end"] as const) {
-        if (!periodId.test(config.period[key])) {
-          ctx.addIssue({
-            code: "custom",
-            path: ["period", key],
-            message: "Use a weekly period ID such as 2024W1",
-          });
-        }
-      }
-    }
-  });
-
-export const ewarsPredictConfigSchema = z
-  .object({
-    ...inputConfigShape,
-    targetDataElement: capsField(uidSchema, "dataElement"),
-    resultSeries: z.string().min(1).default("Prospective_prediction"),
-    resultValueField: z
-      .string()
-      .min(1)
-      .describe("Numeric prediction column inside the EWARS result series"),
-    resultYearField: z.string().min(1).default("year"),
-    resultWeekField: z.string().min(1).default("week"),
-    importStrategy: dataValueImportStrategySchema.default("CREATE_AND_UPDATE"),
-  })
-  .superRefine((config, ctx) => {
-    if (config.period.mode === "fixed") {
-      for (const key of ["start", "end"] as const) {
-        if (!periodId.test(config.period[key])) {
-          ctx.addIssue({
-            code: "custom",
-            path: ["period", key],
-            message: "Use a weekly period ID such as 2024W1",
-          });
-        }
-      }
-    }
-  });
+export const ewarsPredictConfigSchema = z.object({
+  ...inputConfigShape,
+  targetDataElement: capsField(uidSchema, "dataElement"),
+  resultSeries: z.string().min(1).default("Prospective_prediction"),
+  resultValueField: z
+    .string()
+    .min(1)
+    .describe("Numeric prediction column inside the EWARS result series"),
+  resultYearField: z.string().min(1).default("year"),
+  resultWeekField: z.string().min(1).default("week"),
+  importStrategy: dataValueImportStrategySchema.default("CREATE_AND_UPDATE"),
+});
 
 export type EwarsTrainConfig = z.infer<typeof ewarsTrainConfigSchema>;
 export type EwarsPredictConfig = z.infer<typeof ewarsPredictConfigSchema>;
