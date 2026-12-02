@@ -65,15 +65,17 @@ async function getGeoJSONFromOrgUnitPayload({
 export async function getOrgUnitsGeoJSON({
   ctx,
   config,
+  includeGeometry = true,
 }: {
   config: OrgUnitSelection;
   ctx: StepContext;
+  includeGeometry?: boolean;
 }): Promise<OrgUnitFeatureCollection> {
   const { ids, levels } = config;
   await ctx.log("INFO", "Retrieving organisation units metadata");
 
   const orgUnitParams = new URLSearchParams({
-    fields: `id,geometry,parent[id],level,displayName,code`,
+    fields: `id,${includeGeometry ? "geometry," : ""}parent[id],level,displayName,code`,
     paging: "false",
   });
 
