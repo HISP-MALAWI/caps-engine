@@ -13,4 +13,9 @@ export const envSchema = z.object({
   OTEL_EXPORTER_OTLP_ENDPOINT: z.string().default(""),
   CLIMATE_API_BASE_URL: z.url().default("http://localhost:8001"),
   GEOSERVICE_DHIS2_CONNECTIONS: z.string().default(""),
+  EWARS_API_BASE_URL: z.preprocess(
+    (value) => (value === "" ? undefined : value),
+    z.url().optional()
+  ),
+  EWARS_API_TOKEN: z.string().optional(),
 });
