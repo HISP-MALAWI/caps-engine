@@ -9,6 +9,7 @@ import {
   getEwarsJobStatus,
 } from "@/plugins/ewarsJobs/client.ts";
 import {
+  getEwarsDistrictMapping,
   mapEwarsPredictions,
   prepareEwarsInputs,
 } from "@/plugins/ewarsJobs/data.ts";
@@ -129,6 +130,41 @@ describe("EWARS prediction integration", () => {
     expect(JSON.parse(input.geoJson ?? "")).toMatchObject({
       type: "FeatureCollection",
       features: [{ properties: { district: 17 }, geometry: { type: "Polygon" } }],
+    });
+    expect(mockGetOrgUnitsGeoJSON).toHaveBeenCalledWith({
+      ctx: expect.any(Object),
+      config: { ids: ["abcdefghijk"] },
+      includeGeometry: true,
+    });
+  });
+
+  it("does not request geometry when resolving prediction district IDs", async () => {
+    mockResolveOrgUnits.mockResolvedValueOnce(["abcdefghijk"]);
+    mockGetOrgUnitsGeoJSON.mockResolvedValueOnce({
+      type: "FeatureCollection",
+      features: [
+        {
+          id: "abcdefghijk",
+          type: "Feature",
+          properties: {
+            id: "abcdefghijk",
+            level: "2",
+            parent: "abcdefghijz",
+            parentGraph: "abcdefghijz",
+            displayName: "District 17",
+            code: "17",
+          },
+        },
+      ],
+    });
+
+    await expect(getEwarsDistrictMapping(buildMockContext(), config)).resolves.toEqual(
+      new Map([["17", "abcdefghijk"]])
+    );
+    expect(mockGetOrgUnitsGeoJSON).toHaveBeenCalledWith({
+      ctx: expect.any(Object),
+      config: { ids: ["abcdefghijk"] },
+      includeGeometry: false,
     });
   });
 
