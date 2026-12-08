@@ -98,7 +98,7 @@ CI (`.github/workflows/ci.yml`) on `main` and PRs to `main`: `bun run lint`, `fo
 | `OUTPUTS_DIR`                       | Worker output directory. Default `./outputs`. Compose sets `/tmp/caps-outputs` on workers.                        |
 | `OTEL_EXPORTER_OTLP_ENDPOINT`       | OTLP endpoint; empty string disables / default.                                                                   |
 | `CLIMATE_API_BASE_URL`              | Climate/openEO-style HTTP API. Schema default `http://localhost:8001`.                                            |
-| `EWARS_API_BASE_URL`                | Optional EWARS jobs API base URL; required when `ewars-train` or `ewars-predict` is enabled.                       |
+| `EWARS_API_BASE_URL`                | Optional EWARS jobs API base URL; required when `ewars-train`, `ewars-predict`, or `ewars-poll` is enabled.        |
 | `EWARS_API_TOKEN`                    | Optional bearer token forwarded to the EWARS gateway.                                                              |
 
 `.env.example` lists these plus Compose/Makefile names (`POSTGRES_*`, `RABBITMQ_USER`/`PASSWORD`, `API_PORT`, `DATABASE_URL_TEST`, `NODE_ENV`).
