@@ -109,6 +109,13 @@ const dataFieldsSchema = z
     }
   });
 
+export const ewarsPollingConfigSchema = z
+  .object({
+    intervalSeconds: z.number().int().min(1).max(300).default(2),
+    timeoutHours: z.number().int().min(1).max(168).default(48),
+  })
+  .default({ intervalSeconds: 2, timeoutHours: 48 });
+
 const inputConfigShape = {
   orgUnit: orgUnitConfigSchema,
   period: weeklyPeriodSchema,
@@ -116,15 +123,14 @@ const inputConfigShape = {
     .optional()
     .describe("Optional organisation-unit attribute containing the numeric EWARS district ID"),
   data: dataFieldsSchema,
-  polling: z
-    .object({
-      intervalSeconds: z.number().int().min(1).max(300).default(2),
-      timeoutHours: z.number().int().min(1).max(168).default(48),
-    })
-    .default({ intervalSeconds: 2, timeoutHours: 48 }),
+  polling: ewarsPollingConfigSchema,
 };
 
 export const ewarsTrainConfigSchema = z.object(inputConfigShape);
+
+export const ewarsPollConfigSchema = z.object({
+  polling: ewarsPollingConfigSchema,
+});
 
 export const ewarsPredictConfigSchema = z.object({
   ...inputConfigShape,
