@@ -17,12 +17,15 @@ type EwarsWaitState = {
   statusErrors: number;
 };
 
+export type EwarsJobType = "training" | "prediction" | "job";
+
 export async function waitForEwarsJob(
   ctx: StepContext,
   jobId: string,
-  jobType: "training" | "prediction",
+  jobType: EwarsJobType,
   polling: { intervalSeconds: number; timeoutHours: number }
 ): Promise<EwarsResultEnvelope> {
+  const jobLabel = jobType === "job" ? "EWARS job" : `EWARS ${jobType} job`;
   const savedState = ctx.waitState ?? {};
   const lastStatus = typeof savedState.lastStatus === "string" ? savedState.lastStatus : undefined;
   const previousChecks =
@@ -40,7 +43,7 @@ export async function waitForEwarsJob(
     nextStatus: string | undefined,
     statusErrors: number
   ): StepWaitingError =>
-    new StepWaitingError(`Waiting for EWARS ${jobType} job ${jobId}`, {
+    new StepWaitingError(`Waiting for ${jobLabel} ${jobId}`, {
       retryAfterMs: polling.intervalSeconds * 1000,
       state: {
         jobId,
@@ -52,7 +55,7 @@ export async function waitForEwarsJob(
 
   if (waitedMs >= polling.timeoutHours * 3_600_000) {
     throw new StepPermanentError(
-      `EWARS ${jobType} job ${jobId} is still "${lastStatus ?? "unknown"}" after ${polling.timeoutHours} h (${checks} checks); inspect the EWARS job before retrying`
+      `${jobLabel} ${jobId} is still "${lastStatus ?? "unknown"}" after ${polling.timeoutHours} h (${checks} checks); inspect the EWARS job before retrying`
     );
   }
 
@@ -89,7 +92,7 @@ export async function waitForEwarsJob(
       waitedMinutes,
     });
     const reason = status.error ?? status.message ?? `terminal status "${status.status}"`;
-    const error = new StepPermanentError(`EWARS ${jobType} job ${jobId} ${reason}`);
+    const error = new StepPermanentError(`${jobLabel} ${jobId} ${reason}`);
     await task.fail(error);
     throw error;
   }
@@ -128,7 +131,7 @@ export async function waitForEwarsJob(
     waitedMinutes,
   });
   await task.succeed({ jobId, status: envelope.status, checks, waitedMinutes });
-  await ctx.log("INFO", `EWARS ${jobType} job completed`, {
+  await ctx.log("INFO", `${jobLabel} completed`, {
     jobId,
     checks,
     waitedMinutes,
