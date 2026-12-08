@@ -2,6 +2,7 @@ import type { HandlerPlugin } from "@/shared/handlers/plugin.ts";
 import httpDataPull from "./httpDataPull/plugin.ts";
 import ewarsTrain from "./ewarsJobs/train/plugin.ts";
 import ewarsPredict from "./ewarsJobs/predict/plugin.ts";
+import ewarsPoll from "./ewarsJobs/poll/plugin.ts";
 
 /**
  * Plugins that are not built in, e.g. a country's own data source. Each lives in its own
@@ -15,4 +16,4 @@ import ewarsPredict from "./ewarsJobs/predict/plugin.ts";
  * `CAPS_PLUGINS`, e.g. `CAPS_PLUGINS=data-pull` (comma-separated, or `*` for all). Set it once
  * in `.env`: the compose files already pass it to the API, workers and scheduler.
  */
-export const PLUGINS: HandlerPlugin[] = [httpDataPull, ewarsTrain, ewarsPredict];
+export const PLUGINS: HandlerPlugin[] = [httpDataPull, ewarsTrain, ewarsPredict, ewarsPoll];
