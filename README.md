@@ -16,15 +16,16 @@ Repository: [hisptz/caps-engine](https://github.com/hisptz/caps-engine). Operato
 
 ## EWARS background jobs plugin
 
-Two optional plugins integrate with the EWARS SpatioTemporal API jobs contract:
+Three optional plugins integrate with the EWARS SpatioTemporal API jobs contract:
 
 - `ewars-train` builds a surveillance CSV and district GeoJSON from staging DHIS2 analytics and organisation-unit geometry, submits `/Ewars_run`, waits for the job, and saves the completed result JSON under `OUTPUTS_DIR`.
 - `ewars-predict` builds a prospective weekly CSV, submits `/Ewars_predict`, waits for the job-specific result, maps its district predictions to a configured DHIS2 data element, and imports them into staging.
+- `ewars-poll` waits for a job started by a previous step and passes its completed result to the next step. The previous step must output `{ "jobId": "..." }`; configure the polling interval and timeout as for the other EWARS steps. `ewars-train` and `ewars-predict` already wait for their own jobs.
 
 Enable the plugins in `.env` and configure the EWARS endpoint:
 
 ```dotenv
-CAPS_PLUGINS=ewars-train,ewars-predict
+CAPS_PLUGINS=ewars-train,ewars-predict,ewars-poll
 EWARS_API_BASE_URL=https://ewars.example.org
 EWARS_API_TOKEN=
 ```
