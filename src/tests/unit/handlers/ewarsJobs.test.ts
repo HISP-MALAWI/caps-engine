@@ -138,6 +138,71 @@ describe("EWARS prediction integration", () => {
     });
   });
 
+  it("fills missing case values with zero by default and logs the count", async () => {
+    const trainConfig = ewarsTrainConfigSchema.parse({
+      orgUnit: { ids: ["abcdefghijk"] },
+      period: {
+        mode: "fixed",
+        periodType: "WEEKLY",
+        start: "2024W52",
+        end: "2025W1",
+      },
+      data: {
+        casesDataElement: "abcdefghijl",
+        populationDataElement: "abcdefghijm",
+        covariates: [{ dataElement: "abcdefghijn", column: "rainfall" }],
+      },
+    });
+    const feature = {
+      id: "abcdefghijk",
+      type: "Feature" as const,
+      properties: {
+        id: "abcdefghijk",
+        level: "2",
+        parent: "abcdefghijz",
+        parentGraph: "abcdefghijz",
+        displayName: "District 17",
+        code: "17",
+      },
+      geometry: {
+        type: "Polygon" as const,
+        coordinates: [
+          [
+            [0, 0],
+            [0, 1],
+            [1, 1],
+            [0, 0],
+          ],
+        ],
+      },
+    };
+    mockResolveOrgUnits.mockResolvedValueOnce(["abcdefghijk"]);
+    mockGetOrgUnitsGeoJSON.mockResolvedValueOnce({
+      type: "FeatureCollection",
+      features: [feature],
+    });
+    mockGetAnalyticsData
+      .mockResolvedValueOnce([
+        { dataElement: "abcdefghijn", orgUnit: "abcdefghijk", period: "2024W52", value: 3 },
+        { dataElement: "abcdefghijl", orgUnit: "abcdefghijk", period: "2025W1", value: 4 },
+        { dataElement: "abcdefghijn", orgUnit: "abcdefghijk", period: "2025W1", value: 5 },
+      ])
+      .mockResolvedValueOnce([
+        { dataElement: "abcdefghijm", orgUnit: "abcdefghijk", period: "2024", value: 1000 },
+        { dataElement: "abcdefghijm", orgUnit: "abcdefghijk", period: "2025", value: 1100 },
+      ]);
+    const ctx = buildMockContext();
+
+    const input = await prepareEwarsInputs(ctx, trainConfig, true);
+
+    expect(input.csv).toContain("17,2024,52,0,1000,3");
+    expect(ctx.log).toHaveBeenCalledWith(
+      "WARN",
+      "Filled missing EWARS case values with zero",
+      { count: 1 }
+    );
+  });
+
   it("does not request geometry when resolving prediction district IDs", async () => {
     mockResolveOrgUnits.mockResolvedValueOnce(["abcdefghijk"]);
     mockGetOrgUnitsGeoJSON.mockResolvedValueOnce({
