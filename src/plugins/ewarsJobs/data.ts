@@ -192,7 +192,7 @@ function toCsv({
   districts: District[];
   weeklyValues: Map<string, Map<string, number>>;
   annualPopulation: Map<string, number>;
-}): string {
+}): { csv: string; zeroFilledCases: number } {
   const columns = [
     "district",
     "year",
@@ -202,6 +202,7 @@ function toCsv({
     ...config.data.covariates.map(({ column }) => column),
   ];
   const rows = [columns.map(csvCell).join(",")];
+  let zeroFilledCases = 0;
   for (const period of periods) {
     const { year, week } = periodParts(period);
     for (const district of districts) {
@@ -209,12 +210,19 @@ function toCsv({
       const population = config.data.populationPeriodType === "ANNUAL"
         ? annualPopulation.get(`${district.id}|${year}`)
         : fields?.get(config.data.populationColumn);
-      const cases = requiredValue(
-        fields?.get(config.data.casesColumn),
-        config.data.casesColumn,
-        district.district,
-        period
-      );
+      const caseValue = fields?.get(config.data.casesColumn);
+      let cases: number;
+      if (caseValue === undefined && config.options.missingCases === "zero") {
+        cases = 0;
+        zeroFilledCases += 1;
+      } else {
+        cases = requiredValue(
+          caseValue,
+          config.data.casesColumn,
+          district.district,
+          period
+        );
+      }
       const validPopulation = requiredValue(
         population,
         config.data.populationColumn,
@@ -236,7 +244,7 @@ function toCsv({
       );
     }
   }
-  return rows.join("\n");
+  return { csv: rows.join("\n"), zeroFilledCases };
 }
 
 export async function prepareEwarsInputs(
@@ -342,13 +350,18 @@ export async function prepareEwarsInputs(
     }
   }
 
-  const csv = toCsv({
+  const { csv, zeroFilledCases } = toCsv({
     config,
     periods,
     districts: districtInfo.districts,
     weeklyValues,
     annualPopulation,
   });
+  if (zeroFilledCases > 0) {
+    await ctx.log("WARN", "Filled missing EWARS case values with zero", {
+      count: zeroFilledCases,
+    });
+  }
   const geoJson = includeGeometry
     ? JSON.stringify({
         type: "FeatureCollection",
