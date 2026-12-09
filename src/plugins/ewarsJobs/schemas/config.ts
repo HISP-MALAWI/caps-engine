@@ -123,6 +123,11 @@ const inputConfigShape = {
     .optional()
     .describe("Optional organisation-unit attribute containing the numeric EWARS district ID"),
   data: dataFieldsSchema,
+  options: z
+    .object({
+      missingCases: z.enum(["zero", "error"]).default("zero"),
+    })
+    .default({ missingCases: "zero" }),
   polling: ewarsPollingConfigSchema,
 };
 
